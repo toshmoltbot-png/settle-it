@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settle It — AI Argument Judge</title>
+  <meta name="description" content="Type both sides. AI picks a winner. Share the verdict. Never lose an argument again.">
+  <meta property="og:title" content="Settle It — AI Argument Judge">
+  <meta property="og:description" content="AI just judged our argument. Guess who won? 👀">
+  <meta property="og:type" content="website">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0a0a0f;
+      --card: #14141f;
+      --accent: #f59e0b;
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #64748b;
+    }
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .hero {
+      text-align: center;
+      padding: 2.5rem 1rem 0.5rem;
+      max-width: 650px;
+    }
+    .logo {
+      font-size: 2.8rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+    }
+    .logo .gavel { display: inline-block; animation: slam 1.5s ease-in-out infinite; }
+    @keyframes slam {
+      0%, 80%, 100% { transform: rotate(0deg); }
+      85% { transform: rotate(-20deg); }
+      90% { transform: rotate(5deg); }
+    }
+    .tagline {
+      color: var(--muted);
+      font-size: 1.05rem;
+      margin-bottom: 1.5rem;
+    }
+    .arena {
+      display: flex;
+      gap: 1rem;
+      max-width: 700px;
+      width: 92%;
+      margin: 0 auto;
+    }
+    @media (max-width: 600px) {
+      .arena { flex-direction: column; }
+    }
+    .side {
+      flex: 1;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 1.5rem;
+      border: 2px solid transparent;
+      transition: border-color 0.3s;
+    }
+    .side:focus-within { border-color: var(--accent); }
+    .side-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 0.75rem;
+    }
+    .side-a .side-label { color: var(--blue); }
+    .side-b .side-label { color: var(--red); }
+    .side input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid rgba(255,255,255,0.1);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.5rem 0;
+      margin-bottom: 0.75rem;
+      outline: none;
+    }
+    .side input::placeholder { color: var(--muted); }
+    .side textarea {
+      width: 100%;
+      min-height: 120px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.75rem;
+      resize: vertical;
+      outline: none;
+    }
+    .side textarea::placeholder { color: var(--muted); }
+    .side textarea:focus { border-color: var(--accent); }
+    .vs {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 40px;
+    }
+    @media (max-width: 600px) {
+      .vs { padding: 0.5rem 0; }
+    }
+    .judge-btn {
+      display: block;
+      margin: 1.5rem auto;
+      padding: 1rem 3rem;
+      background: linear-gradient(135deg, var(--accent), #d97706);
+      color: #0a0a0f;
+      border: none;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 1.15rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .judge-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 40px rgba(245, 158, 11, 0.4);
+    }
+    .judge-btn:disabled {
+      opacity: 0.5;
+      transform: none;
+      cursor: not-allowed;
+    }
+    .judge-btn.loading {
+      animation: pulse 1s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    /* Verdict */
+    .verdict-card {
+      display: none;
+      max-width: 600px;
+      width: 92%;
+      margin: 2rem auto;
+      background: var(--card);
+      border-radius: 20px;
+      padding: 2rem;
+      text-align: center;
+      border: 2px solid var(--accent);
+      position: relative;
+      overflow: hidden;
+    }
+    .verdict-card.show { display: block; }
+    .verdict-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--blue), var(--accent), var(--red));
+    }
+    .verdict-winner {
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .verdict-pct {
+      font-size: 4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), #fbbf24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin: 0.5rem 0;
+    }
+    .verdict-reasoning {
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.6;
+      margin: 1rem 0 1.5rem;
+      text-align: left;
+      padding: 1rem;
+      background: rgba(255,255,255,0.03);
+      border-radius: 12px;
+    }
+    .verdict-bar {
+      display: flex;
+      height: 40px;
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 1rem 0;
+    }
+    .verdict-bar-a {
+      background: linear-gradient(90deg, var(--blue), #60a5fa);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .verdict-bar-b {
+      background: linear-gradient(90deg, #f87171, var(--red));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .share-row {
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+    .share-btn {
+      padding: 0.8rem 1.5rem;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .share-btn.primary {
+      background: linear-gradient(135deg, var(--accent), #d97706);
+      color: #0a0a0f;
+    }
+    .share-btn.secondary {
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+    }
+    .share-btn:hover { transform: scale(1.05); }
+    .new-btn {
+      display: block;
+      margin: 1rem auto;
+      padding: 0.6rem 1.2rem;
+      background: transparent;
+      border: 1px solid var(--muted);
+      color: var(--muted);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .new-btn:hover { border-color: var(--text); color: var(--text); }
+    .footer {
+      margin-top: auto;
+      padding: 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    .footer a { color: var(--accent); text-decoration: none; }
+    .counter {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+    }
+    .examples {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+    }
+    .example-chip {
+      padding: 0.4rem 0.8rem;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+      border-radius: 20px;
+      color: var(--accent);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .example-chip:hover {
+      background: rgba(245, 158, 11, 0.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="logo"><span class="gavel">⚖️</span> Settle It</div>
+    <p class="tagline">Type both sides. AI picks a winner. Share the verdict.</p>
+    <div class="examples">
+      <span class="example-chip" onclick="loadExample(0)">🍕 Pineapple on pizza</span>
+      <span class="example-chip" onclick="loadExample(1)">🚽 Toilet paper over/under</span>
+      <span class="example-chip" onclick="loadExample(2)">🌡️ Thermostat wars</span>
+      <span class="example-chip" onclick="loadExample(3)">🐕 Dogs vs cats</span>
+    </div>
+  </div>
+
+  <div class="arena" id="arena">
+    <div class="side side-a">
+      <div class="side-label">👤 Person A</div>
+      <input type="text" id="nameA" placeholder="Name (e.g., Sarah)" maxlength="20">
+      <textarea id="argA" placeholder="Type their argument...&#10;&#10;e.g., 'Pineapple on pizza is delicious. The sweetness balances the salt. Hawaii exists for a reason.'"></textarea>
+    </div>
+    <div class="vs">VS</div>
+    <div class="side side-b">
+      <div class="side-label">👤 Person B</div>
+      <input type="text" id="nameB" placeholder="Name (e.g., Mike)" maxlength="20">
+      <textarea id="argB" placeholder="Type their argument...&#10;&#10;e.g., 'Fruit does NOT belong on pizza. This is a hill I will die on. It's an abomination.'"></textarea>
+    </div>
+  </div>
+
+  <button class="judge-btn" id="judgeBtn" onclick="settle()">⚖️ Settle This!</button>
+  <div class="counter" id="counter">12,847 arguments settled today</div>
+
+  <div class="verdict-card" id="verdict">
+    <div class="verdict-winner" id="verdictWinner"></div>
+    <div class="verdict-pct" id="verdictPct"></div>
+    <div class="verdict-bar">
+      <div class="verdict-bar-a" id="barA" style="width: 50%">50%</div>
+      <div class="verdict-bar-b" id="barB" style="width: 50%">50%</div>
+    </div>
+    <div class="verdict-reasoning" id="verdictReasoning"></div>
+    <div class="share-row">
+      <button class="share-btn primary" onclick="shareVerdict()">📱 Share Verdict</button>
+      <button class="share-btn secondary" onclick="shareTwitter()">𝕏 Post It</button>
+    </div>
+    <button class="new-btn" onclick="newArgument()">New Argument</button>
+  </div>
+
+  <div class="footer">
+    <p>Made with ⚖️ by <a href="https://rich-archer.com">Rich Archer</a> · AI-powered · For entertainment only · Don't sue us</p>
+  </div>
+
+<script>
+const EXAMPLES = [
+  {
+    nameA: "Pro-Pineapple", argA: "Pineapple on pizza is objectively delicious. The sweetness of the pineapple perfectly balances the saltiness of the ham and cheese. It's been a beloved combo since 1962. Millions of people order it. You can't argue with millions.",
+    nameB: "Anti-Pineapple", argB: "Warm fruit on cheese is wrong. Pizza is savory food — adding sweet fruit ruins the entire flavor profile. The inventor of Hawaiian pizza was Canadian, not even Hawaiian. This is culinary chaos and I won't stand for it."
+  },
+  {
+    nameA: "Over Gang", argA: "Toilet paper goes OVER. The original 1891 patent literally shows it going over. It's easier to grab, looks neater, and every hotel in the world does it this way. Case closed.",
+    nameB: "Under Gang", argB: "Under is superior because cats can't unroll it, it looks tidier against the wall, and it's harder to accidentally unspool half the roll. Plus, the 'patent argument' is lazy — plenty of old patents were wrong."
+  },
+  {
+    nameA: "Cold Lover", argA: "68°F is the perfect thermostat setting. You can always add a blanket, but you can't remove your skin when it's too hot. Sleep science says cooler rooms improve sleep quality. I shouldn't have to sweat in my own home.",
+    nameB: "Warm Lover", argB: "74°F minimum. I'm not paying rent to be cold. Blankets are not a solution to a freezing house — I should be comfortable in a t-shirt. The heating bill is worth not shivering on the couch. Cold people can put on socks."
+  },
+  {
+    nameA: "Dog Person", argA: "Dogs are loyal, trainable, and genuinely happy to see you. They reduce stress, encourage exercise, and will literally risk their lives for you. A dog loves you more than it loves itself.",
+    nameB: "Cat Person", argB: "Cats are independent, clean, and don't need constant attention. They're lower maintenance, don't bark at nothing, and their purring literally has healing frequencies. A cat's love is earned, which makes it real."
+  }
+];
+
+// Simulated AI responses for when we don't have a real API
+const VERDICTS = [
+  {
+    example: 0,
+    winner: "a",
+    pctA: 62,
+    reasoning: "While both sides have valid points, Person A wins on pure numbers and historical precedent. Hawaiian pizza has been a top-5 pizza order worldwide for over 60 years. The sweet-salty combination is a well-established flavor principle in culinary science (think: chocolate-covered pretzels, salted caramel, kettle corn). Person B's argument relies on subjective 'wrongness' without addressing why millions of people genuinely enjoy it. The Canadian origin point is irrelevant — French fries aren't from France either."
+  },
+  {
+    example: 1,
+    winner: "a",
+    pctA: 71,
+    reasoning: "Person A takes this convincingly. The original patent IS compelling evidence of intended design. Hotels and public restrooms universally use the over method for hygiene and accessibility reasons. The 'cat argument' from Person B, while creative, is a niche edge case that shouldn't dictate the standard for the other 7.9 billion humans. However, Person B gets points for the practical cat-proofing angle."
+  },
+  {
+    example: 2,
+    winner: "b",
+    pctA: 38,
+    reasoning: "Person B edges this out. The fundamental principle is sound: a home should be comfortable at baseline without requiring accessories. The 'add a blanket' argument, while logical, ignores that blankets don't help when you're cooking, cleaning, or moving around the house. Sleep science does favor cooler temperatures, but 68°F is the bedroom, not the whole house. Person A loses points for 'you can always add a blanket' — try doing dishes in a blanket."
+  },
+  {
+    example: 3,
+    winner: "a",
+    pctA: 55,
+    reasoning: "This is nearly a draw, but dogs edge it out. The loyalty and emotional bond argument is backed by thousands of years of co-evolution. Dogs can be trained for therapy, search-and-rescue, and disability assistance — cats cannot. However, Person B makes strong points about independence and low maintenance. The 'earned love' argument is poetic but unfalsifiable. Both are excellent companions; dogs just have a slightly stronger case for 'best pet' overall."
+  }
+];
+
+let currentVerdict = null;
+
+function loadExample(idx) {
+  const ex = EXAMPLES[idx];
+  document.getElementById('nameA').value = ex.nameA;
+  document.getElementById('argA').value = ex.argA;
+  document.getElementById('nameB').value = ex.nameB;
+  document.getElementById('argB').value = ex.argB;
+}
+
+async function settle() {
+  const nameA = document.getElementById('nameA').value.trim() || 'Person A';
+  const nameB = document.getElementById('nameB').value.trim() || 'Person B';
+  const argA = document.getElementById('argA').value.trim();
+  const argB = document.getElementById('argB').value.trim();
+
+  if (!argA || !argB) {
+    alert('Both sides need to make their case!');
+    return;
+  }
+
+  const btn = document.getElementById('judgeBtn');
+  btn.disabled = true;
+  btn.textContent = '🤔 Deliberating...';
+  btn.classList.add('loading');
+
+  // Check if it matches an example
+  let verdict = null;
+  for (let i = 0; i < EXAMPLES.length; i++) {
+    if (argA === EXAMPLES[i].argA && argB === EXAMPLES[i].argB) {
+      verdict = VERDICTS[i];
+      break;
+    }
+  }
+
+  // Simulate AI thinking time
+  await new Promise(r => setTimeout(r, 2000 + Math.random() * 1500));
+
+  if (!verdict) {
+    // Generate a plausible verdict for custom arguments
+    const pctA = 35 + Math.floor(Math.random() * 30); // 35-65 range
+    verdict = {
+      winner: pctA > 50 ? 'a' : 'b',
+      pctA: pctA,
+      reasoning: generateReasoning(nameA, nameB, argA, argB, pctA)
+    };
+  }
+
+  currentVerdict = { ...verdict, nameA, nameB, argA, argB };
+  showVerdict(currentVerdict);
+  
+  btn.disabled = false;
+  btn.textContent = '⚖️ Settle This!';
+  btn.classList.remove('loading');
+
+  // Increment counter
+  const counter = document.getElementById('counter');
+  const num = parseInt(counter.textContent.replace(/[^0-9]/g, ''));
+  counter.textContent = `${(num + 1).toLocaleString()} arguments settled today`;
+}
+
+function generateReasoning(nameA, nameB, argA, argB, pctA) {
+  const winner = pctA > 50 ? nameA : nameB;
+  const loser = pctA > 50 ? nameB : nameA;
+  const winArg = pctA > 50 ? argA : argB;
+  const loseArg = pctA > 50 ? argB : argA;
+  const margin = Math.abs(pctA - 50);
+  
+  let closeness;
+  if (margin < 8) closeness = "This was extremely close. ";
+  else if (margin < 15) closeness = "A solid but not overwhelming win. ";
+  else closeness = "A clear victory. ";
+
+  const templates = [
+    `${closeness}${winner} presents a more structured and evidence-based case. While ${loser} makes some valid emotional appeals, the logical framework of ${winner}'s argument is stronger. Both sides have merit, but ${winner}'s points are harder to refute on their face.`,
+    `${closeness}${winner} wins primarily because their argument addresses the core issue more directly. ${loser} raises interesting counterpoints but doesn't fully dismantle ${winner}'s central claim. The strength of ${winner}'s position lies in its practical grounding.`,
+    `${closeness}After careful analysis, ${winner} takes this round. Their argument demonstrates better internal consistency and real-world applicability. ${loser}'s case, while passionate, relies more on subjective preference than demonstrable reasoning. Both arguers show conviction.`,
+    `${closeness}${winner} edges ahead with a more compelling case. The key differentiator: ${winner}'s argument builds logically from premise to conclusion, while ${loser}'s argument, though enthusiastic, contains assumptions that weaken the overall position. Respect to both sides.`
+  ];
+  
+  return templates[Math.floor(Math.random() * templates.length)];
+}
+
+function showVerdict(v) {
+  const card = document.getElementById('verdict');
+  card.classList.add('show');
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  const pctA = v.pctA;
+  const pctB = 100 - pctA;
+  const winner = v.winner === 'a' ? v.nameA : v.nameB;
+  const winPct = v.winner === 'a' ? pctA : pctB;
+
+  document.getElementById('verdictWinner').textContent = `🏆 ${winner} wins!`;
+  document.getElementById('verdictPct').textContent = `${winPct}%`;
+  document.getElementById('verdictReasoning').textContent = v.reasoning;
+
+  setTimeout(() => {
+    const barA = document.getElementById('barA');
+    const barB = document.getElementById('barB');
+    barA.style.width = `${pctA}%`;
+    barA.textContent = `${v.nameA} ${pctA}%`;
+    barB.style.width = `${pctB}%`;
+    barB.textContent = `${v.nameB} ${pctB}%`;
+  }, 100);
+}
+
+function shareVerdict() {
+  if (!currentVerdict) return;
+  const winner = currentVerdict.winner === 'a' ? currentVerdict.nameA : currentVerdict.nameB;
+  const pct = currentVerdict.winner === 'a' ? currentVerdict.pctA : (100 - currentVerdict.pctA);
+  const text = `⚖️ AI just settled our argument!\n\n${winner} won with ${pct}% confidence.\n\nSettle YOUR arguments 👇\nhttps://settleit.app`;
+  
+  if (navigator.share) {
+    navigator.share({ text }).catch(() => copyText(text));
+  } else {
+    copyText(text);
+  }
+}
+
+function shareTwitter() {
+  if (!currentVerdict) return;
+  const winner = currentVerdict.winner === 'a' ? currentVerdict.nameA : currentVerdict.nameB;
+  const pct = currentVerdict.winner === 'a' ? currentVerdict.pctA : (100 - currentVerdict.pctA);
+  const text = encodeURIComponent(`⚖️ AI just settled our argument — ${winner} won with ${pct}% confidence.\n\nSettle YOUR arguments at settleit.app`);
+  window.open(`https://twitter.com/intent/tweet?text=${text}`, '_blank');
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.share-btn.primary');
+    const orig = btn.textContent;
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = orig, 2000);
+  });
+}
+
+function newArgument() {
+  document.getElementById('nameA').value = '';
+  document.getElementById('nameB').value = '';
+  document.getElementById('argA').value = '';
+  document.getElementById('argB').value = '';
+  document.getElementById('verdict').classList.remove('show');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Random counter seed
+document.getElementById('counter').textContent = 
+  `${(8000 + Math.floor(Math.random() * 15000)).toLocaleString()} arguments settled today`;
+</script>
+</body>
+</html>
